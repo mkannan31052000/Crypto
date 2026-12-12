@@ -12,6 +12,16 @@ on:
         options:
           - crypto_daily_run
           - phantom_suites
+      start_index:
+        description: First wallet index to run (inclusive)
+        type: number
+        required: true
+        default: 0
+      end_index:
+        description: Stop before this wallet index (exclusive, maximum 10000)
+        type: number
+        required: true
+        default: 100
 
 permissions:
   contents: read
@@ -62,6 +72,8 @@ jobs:
         shell: pwsh
         env:
           TEST_SUITE: ${{ inputs.suite }}
+          CRYPTO_START_INDEX: ${{ inputs.start_index }}
+          CRYPTO_END_INDEX: ${{ inputs.end_index }}
         run: |
           $testFile = switch ($env:TEST_SUITE) {
             "crypto_daily_run" { "tests/test_crypto_daily_run.py"; break }

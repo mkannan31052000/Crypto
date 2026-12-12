@@ -214,14 +214,16 @@ if __name__ == "__main__":
     COOL_DOWN = 600       # 10 mins
     MAX_PARALLEL = 2
 
-    START = 0
-    END = 10000
+    START = int(os.environ.get("CRYPTO_START_INDEX", "2830"))
+    END = int(os.environ.get("CRYPTO_END_INDEX", "3001"))
+    if not 0 <= START < END <= TOTAL_WALLETS:
+        raise ValueError(f"Wallet range must satisfy 0 <= start < end <= {TOTAL_WALLETS}")
 
     run_batched(
         "test_early_bulk_trade",
         batch_size=BATCH_SIZE,
         cooldown=COOL_DOWN,
         max_parallel=MAX_PARALLEL,
-        start_index=2830,
-        end_index=3001
+        start_index=START,
+        end_index=END
     )

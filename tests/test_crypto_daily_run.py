@@ -205,12 +205,14 @@ if __name__ == "__main__":
     COOL_DOWN = 600        # 10 mins cooldown
     MAX_PARALLEL = 4
 
-    START = 0
-    END = 10000
+    START = int(os.environ.get("CRYPTO_START_INDEX", "0"))
+    END = int(os.environ.get("CRYPTO_END_INDEX", "500"))
+    if not 0 <= START < END <= TOTAL_WALLETS:
+        raise ValueError(f"Wallet range must satisfy 0 <= start < end <= {TOTAL_WALLETS}")
 
     #run_batched("veerarewards", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)
 
-    run_batched("x1", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, 0, 500)
+    run_batched("x1", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)
     #time.sleep(300)
     #run_batched("konnex", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)
 
