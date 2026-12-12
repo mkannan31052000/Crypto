@@ -50,7 +50,7 @@ def _launch_browser(profile_name, extension_path, clean_profile, headless):
                 "--disable-dev-shm-usage",
             ],
         )
-    except Exception:
+    except BaseException:
         try:
             playwright.stop()
         finally:

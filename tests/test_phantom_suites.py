@@ -1,4 +1,5 @@
 import sys, os
+import signal
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
@@ -91,6 +92,12 @@ class TestPhantomRun:
                 print(f"❌ Wallet {i} - browser/profile cleanup failed: {cleanup_error}")
 
             return None, None, None
+        except BaseException:
+            try:
+                close_browser_session(playwright, browser, profile_name)
+            except Exception as cleanup_error:
+                print(f"❌ Wallet {i} - browser/profile cleanup failed: {cleanup_error}")
+            raise
 
     # =========================================================
     # 🔹 TEARDOWN
@@ -106,26 +113,28 @@ class TestPhantomRun:
 # 🔥 PARALLEL WORKER (Retry once if wallet flow fails)
 # =============================================================
 def run_wallet_flow(i: int, flow_name: str, retry_count: int = 4):
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     attempt = 0
 
     while attempt <= retry_count:
         test = TestPhantomRun()
-
-        playwright, browser, page = test.setup(i)
-
-        if not page:
-            print(f"❌ Setup failed for wallet {i} | Attempt {attempt + 1}/{retry_count + 1}")
-
-            if attempt < retry_count:
-                attempt += 1
-                print(f"🔄 Retrying wallet {i} setup... ({attempt + 1}/{retry_count + 1})")
-                time.sleep(5)
-                continue
-
-            print(f"🚫 Wallet {i} setup permanently failed after {retry_count + 1} attempts")
-            return
+        playwright = browser = page = None
+        interrupted = False
 
         try:
+            playwright, browser, page = test.setup(i)
+            if not page:
+                print(f"❌ Setup failed for wallet {i} | Attempt {attempt + 1}/{retry_count + 1}")
+
+                if attempt < retry_count:
+                    attempt += 1
+                    print(f"🔄 Retrying wallet {i} setup... ({attempt + 1}/{retry_count + 1})")
+                    time.sleep(5)
+                    continue
+
+                print(f"🚫 Wallet {i} setup permanently failed after {retry_count + 1} attempts")
+                return
+
             page.wait_for_load_state("domcontentloaded")
             time.sleep(2)
 
@@ -138,6 +147,9 @@ def run_wallet_flow(i: int, flow_name: str, retry_count: int = 4):
             print(f"✅ Completed wallet {i} [{flow_name}]")
             return
 
+        except KeyboardInterrupt:
+            interrupted = True
+            raise
         except Exception as e:
             print(
                 f"❌ Wallet failed {i} [{flow_name}] | "
@@ -154,7 +166,8 @@ def run_wallet_flow(i: int, flow_name: str, retry_count: int = 4):
 
         finally:
             test.teardown(playwright, browser)
-            time.sleep(2)
+            if not interrupted:
+                time.sleep(2)
 
 # =============================================================
 # 🚀 MASTER PARALLEL RUNNER

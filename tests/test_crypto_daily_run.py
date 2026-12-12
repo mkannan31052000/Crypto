@@ -1,4 +1,5 @@
 import sys, os
+import signal
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 #sys.path.append(os.path.dirname(os.path.dirname(__file__)))
@@ -83,6 +84,12 @@ class TestCryptoDailyRun:
             except Exception as cleanup_error:
                 print(f"❌ Wallet {i} - browser/profile cleanup failed: {cleanup_error}")
             return None, None, None
+        except BaseException:
+            try:
+                close_browser_session(playwright, browser, profile_name)
+            except Exception as cleanup_error:
+                print(f"❌ Wallet {i} - browser/profile cleanup failed: {cleanup_error}")
+            raise
     # =========================================================
     # 🔹 TEARDOWN
     # =========================================================
@@ -109,12 +116,14 @@ class TestCryptoDailyRun:
 # 🔥 PARALLEL WORKER (COMMON FOR ALL TESTS)
 # =============================================================
 def run_wallet_flow(i: int, flow_name: str):
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     test = TestCryptoDailyRun()
-    playwright, browser, page = test.setup(i)
-    if not page:
-        print(f"❌ Setup failed for wallet {i}")
-        return
+    playwright = browser = page = None
     try:
+        playwright, browser, page = test.setup(i)
+        if not page:
+            print(f"❌ Setup failed for wallet {i}")
+            return
         #page.wait_for_load_state("networkidle")
         page.wait_for_load_state("domcontentloaded")
         time.sleep(2)
