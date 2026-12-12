@@ -59,9 +59,9 @@ def _launch_browser(profile_name, extension_path, clean_profile, headless):
     return playwright, browser
 
 
-def launch_browser(profile_name="profile_0", clean_profile=False, headless=False):
+def launch_browser(profile_name="profile_0", clean_profile=True, headless=False):
     return _launch_browser(profile_name, EXTENSION_PATH, clean_profile, headless)
 
 
-def launch_browser_phantom(profile_name="profile_0", clean_profile=False, headless=False):
+def launch_browser_phantom(profile_name="profile_0", clean_profile=True, headless=False):
     return _launch_browser(profile_name, SOL_EXTENSION_PATH, clean_profile, headless)
