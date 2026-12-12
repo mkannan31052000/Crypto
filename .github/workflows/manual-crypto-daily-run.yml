@@ -38,7 +38,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          clean: false
+          clean: true
           persist-credentials: false
 
       - name: Restore local wallet configuration
@@ -82,3 +82,18 @@ jobs:
           }
           python $testFile
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Remove local wallet data
+        if: always()
+        shell: pwsh
+        run: |
+          $paths = @(
+            (Join-Path $env:GITHUB_WORKSPACE "config\config.py"),
+            (Join-Path $env:GITHUB_WORKSPACE "config\__pycache__"),
+            (Join-Path $env:GITHUB_WORKSPACE "playwright_profile")
+          )
+          foreach ($path in $paths) {
+            if (Test-Path -LiteralPath $path) {
+              Remove-Item -LiteralPath $path -Recurse -Force
+            }
+          }
