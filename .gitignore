@@ -9,6 +9,10 @@ env/
 
 # Playwright
 playwright/.cache/
+playwright_profile/
+user-data-*/
 
 # Local wallet and environment configuration
 config.py
+credentials.json
+token.json
