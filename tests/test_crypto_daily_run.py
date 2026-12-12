@@ -4,7 +4,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 #sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT_DIR)
-from playwright_setup import launch_browser
+from playwright_setup import close_browser_session, launch_browser
 from pages.metamask_page import MetaMaskPage
 from pages.project_page import ProjectPage
 import config.config as cfg
@@ -19,6 +19,7 @@ class TestCryptoDailyRun:
     # =========================================================
     def setup(self, i=0, clean_profile=True):
         profile_name = f"profile_{i}"
+        self.profile_name = profile_name
         playwright = None
         browser = None
         try:
@@ -78,30 +79,15 @@ class TestCryptoDailyRun:
         except Exception as e:
             print(f"❌ Wallet {i} - MetaMask setup failed: {type(e).__name__}: {e}")
             try:
-                if browser:
-                    browser.close()
-            except:
-                pass
-            try:
-                if playwright:
-                    playwright.stop()
-            except:
-                pass
+                close_browser_session(playwright, browser, profile_name)
+            except Exception as cleanup_error:
+                print(f"❌ Wallet {i} - browser/profile cleanup failed: {cleanup_error}")
             return None, None, None
     # =========================================================
     # 🔹 TEARDOWN
     # =========================================================
     def teardown(self, playwright, browser):
-        try:
-            if browser:
-                browser.close()
-        except:
-            pass
-        try:
-            if playwright:
-                playwright.stop()
-        except:
-            pass
+        close_browser_session(playwright, browser, self.profile_name)
 
     """
     def test_x1ecochain(self):
@@ -203,7 +189,7 @@ def run_batched(flow_name: str, batch_size=200, cooldown=900, max_parallel=2,
 if __name__ == "__main__":
     BATCH_SIZE = 50        # smaller batch for small range
     COOL_DOWN = 600        # 10 mins cooldown
-    MAX_PARALLEL = 4
+    MAX_PARALLEL = 2
 
     START = int(os.environ.get("CRYPTO_START_INDEX", "0"))
     END = int(os.environ.get("CRYPTO_END_INDEX", "500"))

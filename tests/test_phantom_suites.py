@@ -6,7 +6,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT_DIR)
 
-from playwright_setup import launch_browser_phantom
+from playwright_setup import close_browser_session, launch_browser_phantom
 from pages.phantom_page import PhantomPage
 from pages.project_page import ProjectPage
 import config.config as cfg
@@ -22,6 +22,7 @@ class TestPhantomRun:
     # =========================================================
     def setup(self, i=450, clean_profile=True):
         profile_name = f"profile_{i}"
+        self.profile_name = profile_name
         playwright = None
         browser = None
 
@@ -84,18 +85,10 @@ class TestPhantomRun:
 
         except Exception as e:
             print(f"❌ Wallet {i} - Phantom setup failed: {type(e).__name__}: {e}")
-
             try:
-                if browser:
-                    browser.close()
-            except:
-                pass
-
-            try:
-                if playwright:
-                    playwright.stop()
-            except:
-                pass
+                close_browser_session(playwright, browser, profile_name)
+            except Exception as cleanup_error:
+                print(f"❌ Wallet {i} - browser/profile cleanup failed: {cleanup_error}")
 
             return None, None, None
 
@@ -103,17 +96,7 @@ class TestPhantomRun:
     # 🔹 TEARDOWN
     # =========================================================
     def teardown(self, playwright, browser):
-        try:
-            if browser:
-                browser.close()
-        except:
-            pass
-
-        try:
-            if playwright:
-                playwright.stop()
-        except:
-            pass
+        close_browser_session(playwright, browser, self.profile_name)
 
 
 # =============================================================

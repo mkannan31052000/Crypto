@@ -5,56 +5,63 @@ from playwright.sync_api import sync_playwright
 from config.config import EXTENSION_PATH, USER_DATA_DIR
 
 SOL_EXTENSION_PATH = r"C:\Users\mkann\AppData\Local\Google\Chrome\User Data\Default\Extensions\bfnaelmomeimhlpmgjnjophhpkkoljpa\26.13.0_0"
-# Setup For Metamask
+
+def remove_browser_profile(profile_name):
+    profile_root = os.path.abspath(USER_DATA_DIR)
+    profile_path = os.path.abspath(os.path.join(profile_root, profile_name))
+    if os.path.dirname(profile_path) != profile_root:
+        raise ValueError("Browser profile must be a direct child of USER_DATA_DIR")
+    if os.path.exists(profile_path):
+        shutil.rmtree(profile_path)
+
+def close_browser_session(playwright, browser, profile_name):
+    try:
+        if browser:
+            browser.close()
+    finally:
+        try:
+            if playwright:
+                playwright.stop()
+        finally:
+            remove_browser_profile(profile_name)
+
+
+def _launch_browser(profile_name, extension_path, clean_profile, headless):
+    profile_path = os.path.join(USER_DATA_DIR, profile_name)
+
+    if clean_profile:
+        remove_browser_profile(profile_name)
+
+    playwright = sync_playwright().start()
+    try:
+        browser = playwright.chromium.launch_persistent_context(
+            user_data_dir=profile_path,
+            headless=headless,
+            viewport={"width": 1500, "height": 800},
+            args=[
+                "--start-maximized",
+                f"--disable-extensions-except={extension_path}",
+                f"--load-extension={extension_path}",
+                "--disable-popup-blocking"
+                "--disable-web-security",
+                "--allow-file-access-from-files",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+            ],
+        )
+    except Exception:
+        try:
+            playwright.stop()
+        finally:
+            remove_browser_profile(profile_name)
+        raise
+    return playwright, browser
+
+
 def launch_browser(profile_name="profile_0", clean_profile=False, headless=False):
-    profile_path = os.path.join(USER_DATA_DIR, profile_name)
+    return _launch_browser(profile_name, EXTENSION_PATH, clean_profile, headless)
 
-    # ✅ clean browser history per wallet
-    if clean_profile and os.path.exists(profile_path):
-        shutil.rmtree(profile_path, ignore_errors=True)
 
-    playwright = sync_playwright().start()
-    browser = playwright.chromium.launch_persistent_context(
-        user_data_dir=profile_path,
-        headless=headless,
-        viewport={"width": 1500, "height": 800},
-        args=[
-            "--start-maximized",
-            f"--disable-extensions-except={EXTENSION_PATH}",
-            f"--load-extension={EXTENSION_PATH}",
-            "--disable-popup-blocking"
-            "--disable-web-security",
-            "--allow-file-access-from-files",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-        ],
-    )
-    return playwright, browser
-
-# Setup For Phantom
 def launch_browser_phantom(profile_name="profile_0", clean_profile=False, headless=False):
-    profile_path = os.path.join(USER_DATA_DIR, profile_name)
-
-    # ✅ clean browser history per wallet
-    if clean_profile and os.path.exists(profile_path):
-        shutil.rmtree(profile_path, ignore_errors=True)
-
-    playwright = sync_playwright().start()
-    browser = playwright.chromium.launch_persistent_context(
-        user_data_dir=profile_path,
-        headless=headless,
-        viewport={"width": 1500, "height": 800},
-        args=[
-            "--start-maximized",
-            f"--disable-extensions-except={SOL_EXTENSION_PATH}",
-            f"--load-extension={SOL_EXTENSION_PATH}",
-            "--disable-popup-blocking"
-            "--disable-web-security",
-            "--allow-file-access-from-files",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-        ],
-    )
-    return playwright, browser
+    return _launch_browser(profile_name, SOL_EXTENSION_PATH, clean_profile, headless)
