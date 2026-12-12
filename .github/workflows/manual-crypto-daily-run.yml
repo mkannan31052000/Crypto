@@ -1,7 +1,17 @@
-name: Manual Crypto Daily Run
+name: Manual Crypto Test Suite
+run-name: Run ${{ inputs.suite }}
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Select the wallet suite to run
+        type: choice
+        required: true
+        default: crypto_daily_run
+        options:
+          - crypto_daily_run
+          - phantom_suites
 
 permissions:
   contents: read
@@ -48,6 +58,15 @@ jobs:
           python -c "import os; import config.config as cfg; assert os.path.isdir(cfg.EXTENSION_PATH), 'Configured wallet extension directory is unavailable to the runner'; assert all(hasattr(cfg, f'SEED_WORDS{i}') for i in range(10000)), 'Expected wallet seed entries are missing'"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run daily crypto suite
+      - name: Run selected test suite
         shell: pwsh
-        run: python tests/test_crypto_daily_run.py
+        env:
+          TEST_SUITE: ${{ inputs.suite }}
+        run: |
+          $testFile = switch ($env:TEST_SUITE) {
+            "crypto_daily_run" { "tests/test_crypto_daily_run.py"; break }
+            "phantom_suites" { "tests/test_phantom_suites.py"; break }
+            default { throw "Unsupported suite selected." }
+          }
+          python $testFile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
