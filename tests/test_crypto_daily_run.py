@@ -1,6 +1,7 @@
 import sys, os
 import signal
 import time
+from unittest import SkipTest
 from concurrent.futures import ProcessPoolExecutor, as_completed
 #sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -15,7 +16,7 @@ from pages.project_page import ProjectPage
 import config.config as cfg
 
 TOTAL_WALLETS = 10000
-MAX_PARALLEL = 1  # 🔥 adjust based on your machine
+MAX_PARALLEL = 2
 
 class TestCryptoDailyRun:
     SEED_WORDS_LIST = [getattr(cfg, f"SEED_WORDS{i}") for i in range(10000)]
@@ -199,31 +200,84 @@ def run_batched(flow_name: str, batch_size=200, cooldown=900, max_parallel=2,
     finally:
         clear_browser_profile_store()
 
-# ==============================================s===============
-# ▶️ MAIN (RUN WHAT YOU WANT)
-# =================================================ssssss============
-if __name__ == "__main__":
-    BATCH_SIZE = 50        # smaller batch for small range
-    COOL_DOWN = 600        # 10 mins cooldown
-    MAX_PARALLEL = 2
+FLOW_NAMES = (
+    "veerarewards",
+    "x1",
+    "konnex",
+    "hotstuff",
+    "decibel",
+    "fhenix",
+    "czrex",
+    "simplechain",
+)
+BATCH_SIZE = 50
+COOL_DOWN = 600
 
-    START = int(os.environ.get("CRYPTO_START_INDEX", "0"))
-    END = int(os.environ.get("CRYPTO_END_INDEX", "500"))
-    if not 0 <= START < END <= TOTAL_WALLETS:
+
+def _wallet_range():
+    start = int(os.environ.get("CRYPTO_START_INDEX", "0"))
+    end = int(os.environ.get("CRYPTO_END_INDEX", "500"))
+    if not 0 <= start < end <= TOTAL_WALLETS:
         raise ValueError(f"Wallet range must satisfy 0 <= start < end <= {TOTAL_WALLETS}")
+    return start, end
 
-    #run_batched("veerarewards", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)
 
-    run_batched("x1", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)
-    #time.sleep(300)
-    #run_batched("konnex", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)
+def _run_flow(flow_name: str):
+    start, end = _wallet_range()
+    run_batched(
+        flow_name,
+        BATCH_SIZE,
+        COOL_DOWN,
+        MAX_PARALLEL,
+        start,
+        end,
+    )
 
-    #run_batched("hotstuff", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)
 
-    #run_batched("decibel", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)
+def _run_pytest_flow(flow_name: str):
+    if os.environ.get("CRYPTO_RUN_WALLET_TESTS") != "1":
+        raise SkipTest(
+            "Set CRYPTO_RUN_WALLET_TESTS=1 to run wallet flows against external sites."
+        )
+    _run_flow(flow_name)
 
-    #run_batched("fhenix", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)
 
-    #run_batched("czrex", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, 8800, 10000)
+def test_veerarewards():
+    _run_pytest_flow("veerarewards")
 
-    #run_batched("simplechain", BATCH_SIZE, COOL_DOWN, MAX_PARALLEL, START, END)qw
+
+def test_x1():
+    _run_pytest_flow("x1")
+
+
+def test_konnex():
+    _run_pytest_flow("konnex")
+
+
+def test_hotstuff():
+    _run_pytest_flow("hotstuff")
+
+
+def test_decibel():
+    _run_pytest_flow("decibel")
+
+
+def test_fhenix():
+    _run_pytest_flow("fhenix")
+
+
+def test_czrex():
+    _run_pytest_flow("czrex")
+
+
+def test_simplechain():
+    _run_pytest_flow("simplechain")
+
+
+if __name__ == "__main__":
+    selected_flow = os.environ.get("CRYPTO_FLOW", "x1")
+    if selected_flow not in FLOW_NAMES:
+        raise ValueError(
+            f"CRYPTO_FLOW must be one of: {', '.join(FLOW_NAMES)}"
+        )
+    _run_flow(selected_flow)

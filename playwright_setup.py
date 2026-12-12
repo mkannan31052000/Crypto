@@ -2,7 +2,11 @@ import os
 import shutil
 from playwright.sync_api import sync_playwright
 #from config.config import EXTENSION_PATH, USER_DATA_DIR, SOL_EXTENSION_PATH
-from config.config import EXTENSION_PATH, USER_DATA_DIR
+from config.config import EXTENSION_PATH
+
+USER_DATA_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "tests", "playwright_profile"
+)
 
 def remove_browser_profile(profile_name):
     profile_root = os.path.abspath(USER_DATA_DIR)
@@ -15,8 +19,13 @@ def remove_browser_profile(profile_name):
 
 def clear_browser_profile_store():
     profile_root = os.path.abspath(USER_DATA_DIR)
-    if os.path.basename(profile_root).lower() != "playwright_profile":
-        raise ValueError("USER_DATA_DIR must be named playwright_profile")
+    expected_root = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "tests", "playwright_profile")
+    )
+    if os.path.normcase(profile_root) != os.path.normcase(expected_root):
+        raise ValueError(
+            "USER_DATA_DIR must point to the repository's tests/playwright_profile directory"
+        )
     if os.path.exists(profile_root):
         shutil.rmtree(profile_root)
 
@@ -49,8 +58,7 @@ def _launch_browser(profile_name, extension_path, clean_profile, headless):
                 "--start-maximized",
                 f"--disable-extensions-except={extension_path}",
                 f"--load-extension={extension_path}",
-                "--disable-popup-blocking"
-                "--disable-web-security",
+                "--disable-popup-blocking",
                 "--allow-file-access-from-files",
                 "--disable-gpu",
                 "--no-sandbox",
