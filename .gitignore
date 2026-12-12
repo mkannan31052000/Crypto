@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+env/
+
+# PyCharm
+.idea/
+
+# Playwright
+playwright/.cache/
+
+# Local wallet and environment configuration
+config.py
