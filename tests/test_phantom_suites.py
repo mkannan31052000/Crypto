@@ -7,7 +7,11 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT_DIR)
 
-from playwright_setup import close_browser_session, launch_browser_phantom
+from playwright_setup import (
+    clear_browser_profile_store,
+    close_browser_session,
+    launch_browser_phantom,
+)
 from pages.phantom_page import PhantomPage
 from pages.project_page import ProjectPage
 import config.config as cfg
@@ -189,18 +193,21 @@ def run_parallel(flow_name: str, start_index: int, end_index: int, max_parallel:
 
 def run_batched(flow_name: str, batch_size=200, cooldown=900, max_parallel=2,
                 start_index=0, end_index=TOTAL_WALLETS):
+    clear_browser_profile_store()
+    try:
+        for start in range(start_index, end_index, batch_size):
+            end = min(start + batch_size, end_index)
 
-    for start in range(start_index, end_index, batch_size):
-        end = min(start + batch_size, end_index)
+            print(f"\n🚀 Running batch: {start} → {end} | Flow: {flow_name}")
+            run_parallel(flow_name, start, end, max_parallel)
 
-        print(f"\n🚀 Running batch: {start} → {end} | Flow: {flow_name}")
-        run_parallel(flow_name, start, end, max_parallel)
+            if end < end_index:
+                print(f"🧊 Cooling for {cooldown // 60} minutes...")
+                time.sleep(cooldown)
 
-        if end < end_index:
-            print(f"🧊 Cooling for {cooldown // 60} minutes...")
-            time.sleep(cooldown)
-
-    print(f"✅ Completed wallets {start_index} → {end_index} for flow: {flow_name}")
+        print(f"✅ Completed wallets {start_index} → {end_index} for flow: {flow_name}")
+    finally:
+        clear_browser_profile_store()
 
 # =============================================================
 # ▶️ MAIN

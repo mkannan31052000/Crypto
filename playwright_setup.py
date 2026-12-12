@@ -14,6 +14,15 @@ def remove_browser_profile(profile_name):
     if os.path.exists(profile_path):
         shutil.rmtree(profile_path)
 
+
+def clear_browser_profile_store():
+    profile_root = os.path.abspath(USER_DATA_DIR)
+    if os.path.basename(profile_root).lower() != "playwright_profile":
+        raise ValueError("USER_DATA_DIR must be named playwright_profile")
+    if os.path.exists(profile_root):
+        shutil.rmtree(profile_root)
+
+
 def close_browser_session(playwright, browser, profile_name):
     try:
         if browser:
