@@ -25,7 +25,7 @@ class TestPhantomRun:
     # =========================================================
     # 🔹 SETUP
     # =========================================================
-    def setup(self, i=450, clean_profile=True):
+    def setup(self, i=450, clean_profile=True, *, password: str):
         profile_name = f"profile_{i}"
         self.profile_name = profile_name
         playwright = None
@@ -82,9 +82,7 @@ class TestPhantomRun:
             # ✅ Import wallet
             # ================================
             phantom = PhantomPage(page)
-            phantom.import_wallet(
-                self.SEED_WORDS_LIST[i]
-            )
+            phantom.import_wallet(self.SEED_WORDS_LIST[i], password)
 
             return playwright, browser, page
 
@@ -118,6 +116,7 @@ class TestPhantomRun:
 # =============================================================
 def run_wallet_flow(i: int, flow_name: str, retry_count: int = 4):
     signal.signal(signal.SIGTERM, signal.default_int_handler)
+    password = os.environ["PHANTOM_PASSWORD"]
     attempt = 0
 
     while attempt <= retry_count:
@@ -126,7 +125,7 @@ def run_wallet_flow(i: int, flow_name: str, retry_count: int = 4):
         interrupted = False
 
         try:
-            playwright, browser, page = test.setup(i)
+            playwright, browser, page = test.setup(i, password=password)
             if not page:
                 print(f"❌ Setup failed for wallet {i} | Attempt {attempt + 1}/{retry_count + 1}")
 
@@ -147,6 +146,10 @@ def run_wallet_flow(i: int, flow_name: str, retry_count: int = 4):
             if flow_name == "test_early_bulk_trade":
                 page.goto("https://early.bulk.trade/")
                 project.test_early_bulk_trade()
+
+            if flow_name == "test_seasonsprotocol":
+                page.goto("https://os.seasonsprotocol.com/")
+                project.test_seasonsprotocol()
 
             print(f"✅ Completed wallet {i} [{flow_name}]")
             return
@@ -193,6 +196,8 @@ def run_parallel(flow_name: str, start_index: int, end_index: int, max_parallel:
 
 def run_batched(flow_name: str, batch_size=200, cooldown=900, max_parallel=2,
                 start_index=0, end_index=TOTAL_WALLETS):
+    if not os.environ.get("PHANTOM_PASSWORD"):
+        raise RuntimeError("Set PHANTOM_PASSWORD before running Phantom wallet flows.")
     clear_browser_profile_store()
     try:
         for start in range(start_index, end_index, batch_size):
@@ -215,18 +220,26 @@ def run_batched(flow_name: str, batch_size=200, cooldown=900, max_parallel=2,
 if __name__ == "__main__":
     BATCH_SIZE = 50     # smaller batch (Phantom is heavier)
     COOL_DOWN = 600       # 10 mins
-    MAX_PARALLEL = 2
+    MAX_PARALLEL = 1
 
-    START = int(os.environ.get("CRYPTO_START_INDEX", "2830"))
-    END = int(os.environ.get("CRYPTO_END_INDEX", "3001"))
+    START = int(os.environ.get("CRYPTO_START_INDEX", "3001"))
+    END = int(os.environ.get("CRYPTO_END_INDEX", "3010"))
     if not 0 <= START < END <= TOTAL_WALLETS:
         raise ValueError(f"Wallet range must satisfy 0 <= start < end <= {TOTAL_WALLETS}")
 
-    run_batched(
-        "test_early_bulk_trade",
-        batch_size=BATCH_SIZE,
-        cooldown=COOL_DOWN,
-        max_parallel=MAX_PARALLEL,
-        start_index=START,
-        end_index=END
-    )
+    flows = ("test_early_bulk_trade", "test_seasonsprotocol")
+    selected_flow = os.environ.get("CRYPTO_FLOW")
+    if selected_flow:
+        if selected_flow not in flows:
+            raise ValueError(f"CRYPTO_FLOW must be one of: {', '.join(flows)}")
+        flows = (selected_flow,)
+
+    for flow_name in flows:
+        run_batched(
+            flow_name,
+            batch_size=BATCH_SIZE,
+            cooldown=COOL_DOWN,
+            max_parallel=MAX_PARALLEL,
+            start_index=START,
+            end_index=END,
+        )

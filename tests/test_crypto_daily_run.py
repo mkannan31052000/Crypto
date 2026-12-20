@@ -101,22 +101,6 @@ class TestCryptoDailyRun:
     def teardown(self, playwright, browser):
         close_browser_session(playwright, browser, self.profile_name)
 
-    """
-    def test_x1ecochain(self):
-        for i in range(0, 1000):
-            playwright, browser, page = self.setup(i)
-            if not page:
-                print(f"❌ Setup failed for wallet {i}")
-                continue  # 👈 go to next wallet
-            try:
-                page.goto("https://t.x1eco.com/?rcode=9Jd82wqL")
-                ProjectPage(page).testnet_x1ecochain()
-                print("✅ Completed wallet", i)
-            except Exception as e:
-                print("❌ Wallet failed", i)
-            finally:
-               self.teardown(playwright, browser)
-    """
 # =============================================================
 # 🔥 PARALLEL WORKER (COMMON FOR ALL TESTS)
 # =============================================================
@@ -157,6 +141,9 @@ def run_wallet_flow(i: int, flow_name: str):
         elif flow_name == "simplechain":
             page.goto("https://task.simplechain.com?inviteCode=9v673uo9125")
             project.test_simplechain()
+        elif flow_name == "titanx":
+            page.goto("https://testnet.titanx.cc/?ref=ED49D0FDE1")
+            project.test_titanx()
         print(f"✅ Completed wallet {i} [{flow_name}]")
     except Exception as e:
         print(f"❌ Wallet failed {i} [{flow_name}]: {e}")
@@ -209,13 +196,14 @@ FLOW_NAMES = (
     "fhenix",
     "czrex",
     "simplechain",
+    "titanx",
 )
 BATCH_SIZE = 50
 COOL_DOWN = 600
 
 
 def _wallet_range():
-    start = int(os.environ.get("CRYPTO_START_INDEX", "0"))
+    start = int(os.environ.get("CRYPTO_START_INDEX", "200"))
     end = int(os.environ.get("CRYPTO_END_INDEX", "500"))
     if not 0 <= start < end <= TOTAL_WALLETS:
         raise ValueError(f"Wallet range must satisfy 0 <= start < end <= {TOTAL_WALLETS}")
@@ -272,6 +260,9 @@ def test_czrex():
 
 def test_simplechain():
     _run_pytest_flow("simplechain")
+
+def test_titanx():
+    _run_pytest_flow("titanx")
 
 
 if __name__ == "__main__":

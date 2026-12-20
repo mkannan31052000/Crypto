@@ -770,3 +770,9 @@ class ProjectPage:
 
     def test_simplechain(self):
         self.page.pause()
+
+    def test_titanx(self):
+        self.page.pause()
+
+    def test_seasonsprotocol(self):
+        self.page.pause()
