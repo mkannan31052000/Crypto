@@ -3,9 +3,30 @@ import signal
 import time
 from unittest import SkipTest
 from concurrent.futures import ProcessPoolExecutor, as_completed
-#sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT_DIR)
+
+def _load_env_file():
+    env_path = os.path.join(ROOT_DIR, ".env")
+    if not os.path.isfile(env_path):
+        return
+
+    with open(env_path, "r", encoding="utf-8") as env_file:
+        for raw_line in env_file:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                value = value[1:-1]
+            if value and not os.environ.get(key):
+                os.environ[key] = value
+
+_load_env_file()
+
 from playwright_setup import (
     clear_browser_profile_store,
     close_browser_session,
@@ -16,7 +37,7 @@ from pages.project_page import ProjectPage
 import config.config as cfg
 
 TOTAL_WALLETS = 10000
-MAX_PARALLEL = 2
+MAX_PARALLEL = 3
 
 class TestCryptoDailyRun:
     SEED_WORDS_LIST = [getattr(cfg, f"SEED_WORDS{i}") for i in range(10000)]
@@ -111,8 +132,7 @@ def run_wallet_flow(i: int, flow_name: str):
     try:
         playwright, browser, page = test.setup(i)
         if not page:
-            print(f"❌ Setup failed for wallet {i}")
-            return
+            raise RuntimeError(f"Setup failed for wallet {i}")
         #page.wait_for_load_state("networkidle")
         page.wait_for_load_state("domcontentloaded")
         time.sleep(2)
@@ -144,12 +164,19 @@ def run_wallet_flow(i: int, flow_name: str):
         elif flow_name == "titanx":
             page.goto("https://testnet.titanx.cc/?ref=ED49D0FDE1")
             project.test_titanx()
+        elif flow_name == "mmix":
+            page.goto(
+                "https://hub.mmix.io/points?referral_code=ATC34AHB",
+                wait_until="commit",
+            )
+            project.test_mmix()
         print(f"✅ Completed wallet {i} [{flow_name}]")
     except Exception as e:
         print(f"❌ Wallet failed {i} [{flow_name}]: {e}")
+        raise
     finally:
         test.teardown(playwright, browser)
-        time.sleep(2)  # 🔥 cooling gap
+        time.sleep(2)
 
 # =============================================================
 # 🚀 MASTER PARALLEL RUNNER
@@ -157,17 +184,23 @@ def run_wallet_flow(i: int, flow_name: str):
 def run_parallel(flow_name: str, start_index: int, end_index: int, max_parallel: int):
     print(f"🚀 Starting: {flow_name} [{start_index} → {end_index}] | Workers: {max_parallel}")
 
+    failures = []
     with ProcessPoolExecutor(max_workers=max_parallel) as executor:
-        futures = [
-            executor.submit(run_wallet_flow, i, flow_name)
+        futures = {
+            executor.submit(run_wallet_flow, i, flow_name): i
             for i in range(start_index, end_index)
-        ]
+        }
 
         for future in as_completed(futures):
             try:
                 future.result()
             except Exception as e:
-                print("❌ Worker crashed:", e)
+                wallet_index = futures[future]
+                print(f"❌ Worker crashed for wallet {wallet_index}:", e)
+                failures.append(f"wallet {wallet_index}: {e}")
+
+    if failures:
+        raise RuntimeError("Wallet flow failures: " + "; ".join(failures))
 
 def run_batched(flow_name: str, batch_size=200, cooldown=900, max_parallel=2,
                 start_index=0, end_index=TOTAL_WALLETS):
@@ -197,6 +230,7 @@ FLOW_NAMES = (
     "czrex",
     "simplechain",
     "titanx",
+    "mmix",
 )
 BATCH_SIZE = 50
 COOL_DOWN = 600
@@ -263,6 +297,9 @@ def test_simplechain():
 
 def test_titanx():
     _run_pytest_flow("titanx")
+
+def test_mmix():
+    _run_pytest_flow("mmix")
 
 
 if __name__ == "__main__":

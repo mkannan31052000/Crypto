@@ -16,3 +16,4 @@ user-data-*/
 config.py
 credentials.json
 token.json
+.env

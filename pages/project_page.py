@@ -776,3 +776,24 @@ class ProjectPage:
 
     def test_seasonsprotocol(self):
         self.page.pause()
+
+    def test_mmix(self):
+        time.sleep(3)
+        self.page.get_by_label("").get_by_text("Connect Wallet").click()
+        self.page.locator("a").filter(has_text="Connect with Ethereum").click()
+        self.page.get_by_text("MetaMaskInstalled").click()
+        # Handle MetaMask connection popup
+        self.wallet_connect_pop()
+        # Confirm MetaMask transaction
+        self.wallet_confirmation_pop()
+        self.page.get_by_role("button", name="").click()
+        self.page.evaluate("window.scrollBy(0, 1000)")
+        time.sleep(4)
+        already_claimed = self.page.locator("//*[text()='Great job!']")
+        if already_claimed.is_visible():
+            print("Already Claimed")
+        else:
+            self.page.get_by_role("button", name="Check in ").click()
+            locator = self.page.locator("//*[text()='Check-In Succeeded!']")
+            locator.wait_for(state="visible", timeout=40000)
+            self.page.get_by_role("button", name="").click()
