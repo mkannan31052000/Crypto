@@ -37,7 +37,7 @@ from pages.project_page import ProjectPage
 import config.config as cfg
 
 TOTAL_WALLETS = 10000
-MAX_PARALLEL = 3
+MAX_PARALLEL = 1
 
 class TestCryptoDailyRun:
     SEED_WORDS_LIST = [getattr(cfg, f"SEED_WORDS{i}") for i in range(10000)]

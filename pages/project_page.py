@@ -1,6 +1,6 @@
 import locators.project_locators as ethereal
 import locators.project_locators as ethereal
-from playwright.sync_api import expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
 import time
 import re
 
@@ -17,10 +17,11 @@ class ProjectPage:
         popup.get_by_test_id("confirm-btn").click()
         popup.close()
 
-    def wallet_confirmation_pop(self):
+    def wallet_confirmation_pop(self, popup=None):
          time.sleep(2)
          # Confirm MetaMask transaction
-         popup = self.page.context.wait_for_event("page")
+         if popup is None:
+             popup = self.page.context.wait_for_event("page")
          popup.wait_for_load_state()
          popup.wait_for_selector("[data-testid='confirm-footer-button']", timeout=40000)
          popup.locator("[data-testid='confirm-footer-button']").click()
@@ -778,22 +779,5 @@ class ProjectPage:
         self.page.pause()
 
     def test_mmix(self):
-        time.sleep(3)
-        self.page.get_by_label("").get_by_text("Connect Wallet").click()
-        self.page.locator("a").filter(has_text="Connect with Ethereum").click()
-        self.page.get_by_text("MetaMaskInstalled").click()
-        # Handle MetaMask connection popup
-        self.wallet_connect_pop()
-        # Confirm MetaMask transaction
-        self.wallet_confirmation_pop()
-        self.page.get_by_role("button", name="").click()
-        self.page.evaluate("window.scrollBy(0, 1000)")
-        time.sleep(4)
-        already_claimed = self.page.locator("//*[text()='Great job!']")
-        if already_claimed.is_visible():
-            print("Already Claimed")
-        else:
-            self.page.get_by_role("button", name="Check in ").click()
-            locator = self.page.locator("//*[text()='Check-In Succeeded!']")
-            locator.wait_for(state="visible", timeout=40000)
-            self.page.get_by_role("button", name="").click()
+        self.page.pause()
+    
